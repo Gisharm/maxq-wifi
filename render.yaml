@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: mpesa-connect
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DEFAULT_CALLBACK_URL
+        sync: false
+      - key: MPESA_SANDBOX_URL
+        value: https://sandbox.safaricom.co.ke
+      - key: MPESA_PROD_URL
+        value: https://api.safaricom.co.ke
