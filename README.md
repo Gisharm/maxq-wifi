@@ -274,6 +274,30 @@ https://billing.example.com/portal?siteId=SITE_ID&clientMac=CLIENT_MAC&clientIp=
 
 The page accepts `siteId` and client values from query parameters. Without `siteId`, it lists public sites that have at least one active bundle so the customer can choose a location.
 
+#### Customer Connection and Disconnection Flow
+
+```mermaid
+flowchart TD
+  A[Customer selects the Wi-Fi SSID] --> B[Device associates with the Omada access point]
+  B --> C[Omada redirects device to the external portal]
+  C --> D[Portal loads site and active plans]
+  D --> E[Customer chooses a bundle and enters phone number]
+  E --> F[Portal sends plan ID and client MAC to the API]
+  F --> G[API starts M-Pesa STK Push]
+  G --> H{Payment confirmed by Safaricom callback?}
+  H -- No --> I[Show failure; customer may retry]
+  H -- Yes --> J[API records paid Wi-Fi session]
+  J --> K[API asks Omada to authorize the client MAC]
+  K --> L{Omada authorization succeeds?}
+  L -- No --> M[Session stays pending authorization]
+  L -- Yes --> N[Omada applies the bundle duration]
+  N --> O[Customer gets Wi-Fi access]
+  O --> P[Authorization period expires]
+  P --> Q[Omada ends the client's access]
+```
+
+The portal polls the purchase-status endpoint while payment and authorization are processing. Access is granted only after Omada authorization succeeds. Omada enforces the purchased time period and ends access at expiry. The API stores the expected `expiresAt` time, but currently has no background job to change the session status to `EXPIRED`; the session record may remain `ACTIVE` after Omada has ended access. If payment succeeds but Omada authorization fails, the session remains `PAID_PENDING_AUTHORIZATION` and the customer will not receive access until the controller issue is resolved.
+
 Checkout request body:
 
 ```json
