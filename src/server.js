@@ -106,6 +106,13 @@ const registerRoutes = async (server) => {
 
     server.route({
         method: 'GET',
+        path: '/admin',
+        options: { auth: false },
+        handler: (request, h) => h.file(Path.join(__dirname, 'public', 'admin.html'))
+    });
+
+    server.route({
+        method: 'GET',
         path: '/',
         options: {
             auth: false,
@@ -136,6 +143,7 @@ const registerRoutes = async (server) => {
     const stkRoutes = require('../src/api/v1/stk/routes');
     const siteRoutes = require('../src/api/v1/sites/routes');
     const portalRoutes = require('../src/api/v1/portal/routes');
+    const managementRoutes = require('../src/api/v1/management/routes');
     
     server.route([
         ...authRoutes,
@@ -143,7 +151,8 @@ const registerRoutes = async (server) => {
         ...b2cRoutes,
         ...stkRoutes,
         ...siteRoutes,
-        ...portalRoutes
+        ...portalRoutes,
+        ...managementRoutes
     ]);
 };
 

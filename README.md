@@ -255,6 +255,18 @@ curl -X POST http://localhost:3000/api/v1/sites/SITE_ID/plans \
   -d '{"name":"1 hour","price":10,"currency":"KES","durationMinutes":60,"downloadMbps":10,"uploadMbps":2}'
 ```
 
+### Operator Management Dashboard
+
+Open `/admin` on the deployed API and sign in with the operator account created through `/api/v1/auth/register`. The dashboard shows confirmed gross Wi-Fi sales by period and site, recent purchases, paid sessions awaiting Omada authorization, and unexpired Wi-Fi authorizations. Management API requests use the logged-in operator's JWT and are scoped to sites owned by that account.
+
+The device list compares active paid sessions with Omada's authorized-client records. It indicates whether Omada lists the authorization; this is not a live traffic monitor. Use **Disconnect** to disconnect the Omada authorization and unauthorize the client. The session is marked `DISCONNECTED`, while its completed payment remains included in earnings. Omada credentials and a site `omadaSiteId` are required for controller status and disconnect actions.
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/v1/management/dashboard?range=30d` | GET | Earnings and session summary (`7d`, `30d`, `month`, or `all`) |
+| `/api/v1/management/devices` | GET | Unexpired paid sessions and matching Omada authorizations |
+| `/api/v1/management/devices/{sessionId}/disconnect` | POST | Disconnect and unauthorize a session's client |
+
 ### Customer M-Pesa Checkout API
 
 The public portal API returns active plans for a site, starts STK Push using the owning operator's M-Pesa configuration, and creates a paid Wi-Fi session after the M-Pesa callback confirms payment. The amount is read from the saved plan, not from customer input.

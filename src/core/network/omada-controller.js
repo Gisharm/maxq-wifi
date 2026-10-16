@@ -62,6 +62,16 @@ class OmadaController {
         return `/openapi/v1/${encodeURIComponent(this.controllerId)}/sites/${encodeURIComponent(siteId)}${suffix}`;
     }
 
+    async listAuthorizedClients(siteId) {
+        const result = await this.request(
+            'get',
+            this.endpoint(siteId, '/hotspot/authed-records'),
+            undefined,
+            { page: 1, pageSize: 100 }
+        );
+        return Array.isArray(result) ? result : result && (result.data || result.records || result.list) || [];
+    }
+
     async authorizeForDuration(siteId, clientMac, durationMinutes) {
         const normalizedMac = clientMac.replace(/[:-]/g, '').match(/.{2}/g).join('-').toUpperCase();
         await this.request(

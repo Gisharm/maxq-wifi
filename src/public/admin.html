@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f6f2">
+    <title>Wi-Fi Operations</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #172923;
+            --muted: #63736c;
+            --line: #dce4dd;
+            --paper: #f4f6f2;
+            --white: #fff;
+            --green: #176b4a;
+            --green-soft: #e4f2e9;
+            --orange: #b65f2b;
+            --orange-soft: #fff0e5;
+            --red: #a63732;
+            --red-soft: #fff0ee;
+            --shadow: 0 14px 35px rgba(25, 48, 37, .07);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            min-width: 320px;
+            min-height: 100vh;
+            margin: 0;
+            color: var(--ink);
+            background-color: var(--paper);
+            background-image: radial-gradient(#dce5dd 0.65px, transparent 0.65px);
+            background-size: 16px 16px;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+        }
+
+        button, input, select { font: inherit; }
+        button { cursor: pointer; }
+
+        .topbar {
+            min-height: 66px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 0 5vw;
+            background: rgba(255, 255, 255, .92);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand, .topbar-actions { display: flex; align-items: center; gap: 12px; }
+        .brand-mark {
+            width: 32px;
+            height: 32px;
+            display: grid;
+            place-items: center;
+            color: var(--white);
+            background: var(--green);
+            font: 700 17px Georgia, serif;
+        }
+        .brand-name { font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+        .operator-label { color: var(--muted); font-size: 12px; }
+
+        main { width: min(1200px, calc(100% - 40px)); margin: 34px auto 64px; }
+        .login-wrap { width: min(430px, 100%); margin: 9vh auto; }
+        .eyebrow { margin: 0 0 9px; color: var(--orange); font-size: 11px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
+        h1, h2, p { margin-top: 0; }
+        h1 { margin-bottom: 8px; font: 500 36px/1.08 Georgia, serif; letter-spacing: 0; }
+        .login-copy { color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+        .login-panel {
+            margin-top: 25px;
+            padding: 25px;
+            background: var(--white);
+            border: 1px solid var(--line);
+            border-top: 4px solid var(--green);
+            box-shadow: var(--shadow);
+        }
+
+        .field { display: grid; gap: 7px; margin-bottom: 16px; }
+        .field label { font-size: 12px; font-weight: 700; }
+        .field input, .select-control, .search-input {
+            min-height: 42px;
+            padding: 9px 11px;
+            color: var(--ink);
+            background: var(--white);
+            border: 1px solid #cbd6ce;
+            border-radius: 3px;
+        }
+
+        .field input:focus, .select-control:focus, .search-input:focus, button:focus-visible {
+            outline: 3px solid rgba(23, 107, 74, .22);
+            outline-offset: 2px;
+        }
+
+        .button {
+            min-height: 40px;
+            padding: 9px 14px;
+            color: var(--white);
+            background: var(--green);
+            border: 1px solid var(--green);
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: 750;
+        }
+        .button:hover { background: #10583d; }
+        .button:disabled { cursor: wait; opacity: .55; }
+        .button-quiet { color: var(--ink); background: var(--white); border-color: var(--line); }
+        .button-quiet:hover { background: #f0f4f0; }
+        .button-danger { min-height: 34px; padding: 6px 10px; color: var(--red); background: var(--white); border-color: #e8c2bd; }
+        .button-danger:hover { background: var(--red-soft); }
+
+        .page-heading {
+            display: flex;
+            align-items: end;
+            justify-content: space-between;
+            gap: 18px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--line);
+        }
+        .page-heading h1 { font-size: 38px; }
+        .heading-tools { display: flex; align-items: center; gap: 9px; }
+        .select-control { min-width: 150px; }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1px;
+            margin: 22px 0 28px;
+            background: var(--line);
+            border: 1px solid var(--line);
+        }
+        .metric { min-height: 120px; padding: 18px; background: var(--white); }
+        .metric-label { display: block; color: var(--muted); font-size: 11px; font-weight: 700; }
+        .metric-value { display: block; margin-top: 15px; font: 500 29px/1 Georgia, serif; overflow-wrap: anywhere; }
+        .metric-note { display: block; margin-top: 8px; color: var(--muted); font-size: 11px; }
+
+        .content-grid { display: grid; grid-template-columns: 1.3fr .7fr; gap: 30px; align-items: start; }
+        .section { min-width: 0; padding-top: 20px; border-top: 2px solid var(--ink); }
+        .section + .section { margin-top: 28px; }
+        .section-heading { display: flex; align-items: start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+        h2 { margin-bottom: 5px; font: 600 19px/1.2 Georgia, serif; }
+        .section-subtitle { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+        .search-input { width: min(225px, 48vw); min-height: 36px; font-size: 12px; }
+
+        .table-wrap { overflow-x: auto; border: 1px solid var(--line); background: var(--white); }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+        th, td { padding: 12px 11px; border-bottom: 1px solid #e8ede8; vertical-align: middle; }
+        th { color: var(--muted); background: #f7f9f6; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+        tr:last-child td { border-bottom: 0; }
+        .primary-cell { display: block; font-weight: 750; white-space: nowrap; }
+        .secondary-cell { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+        .status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 2px; font-size: 10px; font-weight: 750; white-space: nowrap; }
+        .status::before { width: 6px; height: 6px; content: ""; background: currentColor; border-radius: 50%; }
+        .status-good { color: var(--green); background: var(--green-soft); }
+        .status-muted { color: #68756e; background: #edf0ed; }
+        .status-warn { color: #98531f; background: var(--orange-soft); }
+        .empty-state, .loading { padding: 20px 14px; color: var(--muted); font-size: 12px; }
+        .site-list { display: grid; }
+        .site-row, .sale-row { display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+        .site-row:last-child, .sale-row:last-child { border-bottom: 0; }
+        .site-amount, .sale-amount { font-weight: 800; white-space: nowrap; }
+        .warning-list { margin: 0 0 18px; padding: 12px 14px 12px 32px; color: #7f481c; background: var(--orange-soft); border-left: 3px solid var(--orange); font-size: 12px; line-height: 1.6; }
+        .notice { margin: 14px 0; padding: 11px 13px; border-left: 3px solid var(--green); background: var(--green-soft); font-size: 12px; line-height: 1.5; }
+        .notice[data-kind="error"] { color: var(--red); background: var(--red-soft); border-color: var(--red); }
+        .notice[hidden], [hidden] { display: none !important; }
+
+        @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .dashboard { animation: appear .35s ease-out both; }
+        @media (max-width: 900px) {
+            .content-grid { grid-template-columns: 1fr; gap: 32px; }
+            .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 600px) {
+            .topbar { padding: 0 16px; }
+            main { width: min(100% - 28px, 1200px); margin-top: 23px; }
+            .operator-label { display: none; }
+            .page-heading { align-items: start; flex-direction: column; }
+            .page-heading h1 { font-size: 33px; }
+            .heading-tools { width: 100%; }
+            .select-control { flex: 1; }
+            .metrics { margin-top: 17px; }
+            .metric { min-height: 105px; padding: 13px; }
+            .metric-value { font-size: 24px; }
+            .section-heading { flex-direction: column; }
+            .search-input { width: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">W</span><span class="brand-name">WIFI OPERATIONS</span></div>
+        <div class="topbar-actions">
+            <span class="operator-label" id="operator-label"></span>
+            <button class="button button-quiet" id="logout-button" type="button" hidden>Sign out</button>
+        </div>
+    </header>
+
+    <main>
+        <section class="login-wrap" id="login-view">
+            <p class="eyebrow">Operator workspace</p>
+            <h1>Network operations.</h1>
+            <p class="login-copy">Sign in to review Wi-Fi sales and manage active authorizations across your sites.</p>
+            <form class="login-panel" id="login-form">
+                <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required></div>
+                <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+                <button class="button" id="login-button" type="submit">Sign in</button>
+                <div class="notice" id="login-notice" role="status" aria-live="polite" hidden></div>
+            </form>
+        </section>
+
+        <section class="dashboard" id="dashboard-view" hidden>
+            <div class="page-heading">
+                <div><p class="eyebrow">Control room</p><h1>Operations overview</h1></div>
+                <div class="heading-tools">
+                    <label class="operator-label" for="range-select">Earnings period</label>
+                    <select class="select-control" id="range-select" aria-label="Earnings period">
+                        <option value="7d">Last 7 days</option>
+                        <option value="30d" selected>Last 30 days</option>
+                        <option value="month">This month</option>
+                        <option value="all">All time</option>
+                    </select>
+                    <button class="button button-quiet" id="refresh-button" type="button" aria-label="Refresh dashboard">Refresh</button>
+                </div>
+            </div>
+            <div id="page-notice" class="notice" role="status" aria-live="polite" hidden></div>
+            <ul id="warning-list" class="warning-list" hidden></ul>
+
+            <section class="metrics" aria-label="Summary metrics">
+                <div class="metric"><span class="metric-label">Gross collected</span><strong class="metric-value" id="gross-value">-</strong><span class="metric-note">Confirmed Wi-Fi payments</span></div>
+                <div class="metric"><span class="metric-label">Paid purchases</span><strong class="metric-value" id="sales-value">-</strong><span class="metric-note">For the selected period</span></div>
+                <div class="metric"><span class="metric-label">Active authorizations</span><strong class="metric-value" id="active-value">-</strong><span class="metric-note">Paid access not yet expired</span></div>
+                <div class="metric"><span class="metric-label">Needs authorization</span><strong class="metric-value" id="pending-value">-</strong><span class="metric-note">Paid sessions awaiting Omada</span></div>
+            </section>
+
+            <div class="content-grid">
+                <div>
+                    <section class="section" aria-labelledby="devices-title">
+                        <div class="section-heading">
+                            <div><h2 id="devices-title">Active Wi-Fi authorizations</h2><p class="section-subtitle">Controller status is based on Omada authorization records, not device traffic.</p></div>
+                            <input class="search-input" id="device-search" type="search" placeholder="Search site, MAC, phone" aria-label="Search active authorizations">
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>Site / device</th><th>Plan</th><th>Expires</th><th>Controller</th><th>Action</th></tr></thead>
+                                <tbody id="device-rows"><tr><td colspan="5" class="loading">Loading authorizations...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <aside>
+                    <section class="section" aria-labelledby="site-earnings-title">
+                        <div class="section-heading"><div><h2 id="site-earnings-title">Earnings by site</h2><p class="section-subtitle">Gross confirmed Wi-Fi sales</p></div></div>
+                        <div class="site-list" id="site-earnings"><p class="loading">Loading earnings...</p></div>
+                    </section>
+                    <section class="section" aria-labelledby="recent-sales-title">
+                        <div class="section-heading"><div><h2 id="recent-sales-title">Recent sales</h2><p class="section-subtitle">Latest confirmed Wi-Fi purchases</p></div></div>
+                        <div class="site-list" id="recent-sales"><p class="loading">Loading sales...</p></div>
+                    </section>
+                </aside>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (() => {
+            const tokenKey = 'wifi-operations-access-token';
+            let accessToken = sessionStorage.getItem(tokenKey) || '';
+            let devices = [];
+            const loginView = document.getElementById('login-view');
+            const dashboardView = document.getElementById('dashboard-view');
+            const loginNotice = document.getElementById('login-notice');
+            const pageNotice = document.getElementById('page-notice');
+
+            function showNotice(element, message, kind) {
+                element.textContent = message;
+                element.dataset.kind = kind || 'info';
+                element.hidden = false;
+            }
+
+            function clearNotice(element) {
+                element.textContent = '';
+                element.hidden = true;
+            }
+
+            async function request(url, options = {}) {
+                const headers = { ...options.headers };
+                if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+                if (options.body) headers['Content-Type'] = 'application/json';
+                const response = await fetch(url, { ...options, headers });
+                const body = await response.json().catch(() => ({}));
+                if (response.status === 401 && accessToken) signOut();
+                if (!response.ok) throw new Error(body.message || `Request failed (${response.status})`);
+                return body.data;
+            }
+
+            function showDashboard(userName) {
+                loginView.hidden = true;
+                dashboardView.hidden = false;
+                document.getElementById('logout-button').hidden = false;
+                document.getElementById('operator-label').textContent = userName || 'Signed in';
+                loadDashboard();
+            }
+
+            function signOut() {
+                accessToken = '';
+                sessionStorage.removeItem(tokenKey);
+                devices = [];
+                dashboardView.hidden = true;
+                loginView.hidden = false;
+                document.getElementById('logout-button').hidden = true;
+                document.getElementById('operator-label').textContent = '';
+                document.getElementById('password').value = '';
+            }
+
+            function formatMoney(amount, currency) {
+                return new Intl.NumberFormat(undefined, {
+                    style: 'currency', currency: currency || 'KES', maximumFractionDigits: 0
+                }).format(amount || 0);
+            }
+
+            function formatDate(value) {
+                if (!value) return 'Not recorded';
+                return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+            }
+
+            function renderEarnings(data) {
+                const gross = data.grossByCurrency || [];
+                document.getElementById('gross-value').textContent = gross.length
+                    ? gross.map(item => formatMoney(item.gross, item._id)).join(' · ')
+                    : formatMoney(0, 'KES');
+                document.getElementById('sales-value').textContent = String(data.sales || 0);
+                document.getElementById('active-value').textContent = String(data.activeSessions || 0);
+                document.getElementById('pending-value').textContent = String(data.pendingAuthorization || 0);
+
+                const siteList = document.getElementById('site-earnings');
+                siteList.replaceChildren();
+                if (!data.bySite.length) {
+                    addEmpty(siteList, 'No paid Wi-Fi sales in this period.');
+                } else {
+                    data.bySite.forEach(item => {
+                        const row = document.createElement('div');
+                        row.className = 'site-row';
+                        const title = document.createElement('span');
+                        title.textContent = `${item.siteName} · ${item.sales} sale${item.sales === 1 ? '' : 's'}`;
+                        const amount = document.createElement('strong');
+                        amount.className = 'site-amount';
+                        amount.textContent = formatMoney(item.gross, item.currency);
+                        row.append(title, amount);
+                        siteList.appendChild(row);
+                    });
+                }
+
+                const recentSales = document.getElementById('recent-sales');
+                recentSales.replaceChildren();
+                if (!data.recentSales.length) {
+                    addEmpty(recentSales, 'No confirmed purchases yet.');
+                } else {
+                    data.recentSales.forEach(sale => {
+                        const row = document.createElement('div');
+                        row.className = 'sale-row';
+                        const details = document.createElement('span');
+                        details.textContent = `${sale.siteName} · ${sale.planName || 'Wi-Fi plan'} · ${formatDate(sale.paidAt)}`;
+                        const amount = document.createElement('strong');
+                        amount.className = 'sale-amount';
+                        amount.textContent = formatMoney(sale.price, sale.currency);
+                        row.append(details, amount);
+                        recentSales.appendChild(row);
+                    });
+                }
+            }
+
+            function addEmpty(container, message) {
+                const empty = document.createElement('p');
+                empty.className = 'empty-state';
+                empty.textContent = message;
+                container.appendChild(empty);
+            }
+
+            function renderDevices() {
+                const body = document.getElementById('device-rows');
+                const query = document.getElementById('device-search').value.trim().toLowerCase();
+                const visible = devices.filter(device =>
+                    [device.siteName, device.clientMac, device.clientIp, device.phoneNumber, device.planName]
+                        .some(value => String(value || '').toLowerCase().includes(query))
+                );
+                body.replaceChildren();
+                if (!visible.length) {
+                    const row = document.createElement('tr');
+                    const cell = document.createElement('td');
+                    cell.colSpan = 5;
+                    cell.className = 'empty-state';
+                    cell.textContent = devices.length ? 'No authorizations match your search.' : 'No active paid authorizations.';
+                    row.appendChild(cell);
+                    body.appendChild(row);
+                    return;
+                }
+
+                visible.forEach(device => {
+                    const row = document.createElement('tr');
+                    const identity = document.createElement('td');
+                    const site = document.createElement('span');
+                    site.className = 'primary-cell';
+                    site.textContent = device.siteName;
+                    const mac = document.createElement('span');
+                    mac.className = 'secondary-cell';
+                    mac.textContent = `${device.clientMac}${device.clientIp ? ` · ${device.clientIp}` : ''}`;
+                    identity.append(site, mac);
+
+                    const plan = document.createElement('td');
+                    plan.textContent = device.planName;
+
+                    const expires = document.createElement('td');
+                    expires.textContent = formatDate(device.expiresAt);
+
+                    const controller = document.createElement('td');
+                    const status = document.createElement('span');
+                    status.className = `status ${device.controllerListed === true ? 'status-good' : device.controllerListed === false ? 'status-muted' : 'status-warn'}`;
+                    status.textContent = device.controllerListed === true ? 'Authorized' : device.controllerListed === false ? 'Not listed' : 'Unavailable';
+                    controller.appendChild(status);
+
+                    const action = document.createElement('td');
+                    if (device.controllerListed === null) {
+                        action.textContent = 'Check Omada';
+                        action.className = 'secondary-cell';
+                    } else {
+                        const button = document.createElement('button');
+                        button.className = 'button button-danger';
+                        button.type = 'button';
+                        button.textContent = 'Disconnect';
+                        button.addEventListener('click', () => disconnectDevice(device, button));
+                        action.appendChild(button);
+                    }
+
+                    row.append(identity, plan, expires, controller, action);
+                    body.appendChild(row);
+                });
+            }
+
+            async function disconnectDevice(device, button) {
+                if (!window.confirm(`Disconnect and revoke Wi-Fi access for ${device.clientMac}?`)) return;
+                button.disabled = true;
+                try {
+                    await request(`/api/v1/management/devices/${encodeURIComponent(device.sessionId)}/disconnect`, { method: 'POST' });
+                    showNotice(pageNotice, 'Device disconnected and access revoked.', 'success');
+                    await loadDashboard();
+                } catch (error) {
+                    showNotice(pageNotice, error.message, 'error');
+                    button.disabled = false;
+                }
+            }
+
+            async function loadDashboard() {
+                clearNotice(pageNotice);
+                const range = document.getElementById('range-select').value;
+                const results = await Promise.allSettled([
+                    request(`/api/v1/management/dashboard?range=${encodeURIComponent(range)}`),
+                    request('/api/v1/management/devices')
+                ]);
+
+                if (results[0].status === 'fulfilled') {
+                    renderEarnings(results[0].value);
+                } else {
+                    showNotice(pageNotice, results[0].reason.message || 'Could not load earnings.', 'error');
+                }
+
+                const warningList = document.getElementById('warning-list');
+                warningList.replaceChildren();
+                if (results[1].status === 'fulfilled') {
+                    devices = results[1].value.devices || [];
+                    renderDevices();
+                    (results[1].value.warnings || []).forEach(message => {
+                        const item = document.createElement('li');
+                        item.textContent = message;
+                        warningList.appendChild(item);
+                    });
+                    warningList.hidden = warningList.childElementCount === 0;
+                } else {
+                    devices = [];
+                    renderDevices();
+                    showNotice(pageNotice, results[1].reason.message || 'Could not load Omada authorizations.', 'error');
+                    warningList.hidden = true;
+                }
+            }
+
+            document.getElementById('login-form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                clearNotice(loginNotice);
+                const button = document.getElementById('login-button');
+                button.disabled = true;
+                try {
+                    const response = await fetch('/api/v1/auth/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            email: document.getElementById('email').value.trim(),
+                            password: document.getElementById('password').value
+                        })
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(result.message || 'Sign-in failed. Check your email and password.');
+                    accessToken = result.tokens.accessToken;
+                    sessionStorage.setItem(tokenKey, accessToken);
+                    showDashboard(result.user && result.user.name);
+                } catch (error) {
+                    showNotice(loginNotice, error.message, 'error');
+                } finally {
+                    button.disabled = false;
+                }
+            });
+
+            document.getElementById('logout-button').addEventListener('click', signOut);
+            document.getElementById('refresh-button').addEventListener('click', loadDashboard);
+            document.getElementById('range-select').addEventListener('change', loadDashboard);
+            document.getElementById('device-search').addEventListener('input', renderDevices);
+
+            if (accessToken) showDashboard();
+        })();
+    </script>
+</body>
+</html>

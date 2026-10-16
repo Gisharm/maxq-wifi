@@ -48,13 +48,14 @@ const wifiSessionSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['PAID_PENDING_AUTHORIZATION', 'AUTHORIZING', 'ACTIVE', 'EXPIRED', 'FAILED'],
+        enum: ['PAID_PENDING_AUTHORIZATION', 'AUTHORIZING', 'ACTIVE', 'DISCONNECTED', 'EXPIRED', 'FAILED'],
         default: 'PAID_PENDING_AUTHORIZATION'
     },
     accessRecordId: String,
     paidAt: Date,
     expiresAt: Date,
-    authorizedAt: Date
+    authorizedAt: Date,
+    disconnectedAt: Date
 }, { timestamps: true });
 
 wifiSessionSchema.index({ ownerId: 1, siteId: 1, createdAt: -1 });
