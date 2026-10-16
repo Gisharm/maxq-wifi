@@ -255,9 +255,51 @@ curl -X POST http://localhost:3000/api/v1/sites/SITE_ID/plans \
   -d '{"name":"1 hour","price":10,"currency":"KES","durationMinutes":60,"downloadMbps":10,"uploadMbps":2}'
 ```
 
+### Set Up an Omada AP and Customer Bundles
+
+Complete these steps for each premises. Omada Controller menu names vary slightly by controller version.
+
+1. **Adopt the access point.** Connect the EAP to a PoE switch or injector and the network used by your Omada Software Controller. In the controller, adopt the pending EAP and wait until it is connected. Make sure the site has a working gateway, DHCP, DNS, and internet access. Create a guest WLAN/SSID and assign it to the EAPs that should broadcast it.
+
+2. **Enable the Omada Open API.** In the controller settings, enable Open API and create an application/client. Record its client ID, client secret, controller ID, and the controller's Omada site ID. The Omada site ID is not the MongoDB site ID created in the next step.
+
+3. **Connect Render to the controller.** In the Render web service's Environment settings, set `OMADA_BASE_URL`, `OMADA_CLIENT_ID`, `OMADA_CLIENT_SECRET`, and `OMADA_CONTROLLER_ID`. `OMADA_BASE_URL` is the controller's HTTPS base address, including a non-default port if needed, but without an `/openapi` path. The controller must be reachable from Render. If it is only on a private LAN, set up secure network connectivity such as a VPN or tunnel; do not expose the controller's administration interface directly to the public internet. Restart/redeploy the service after changing environment variables.
+
+4. **Create the billing site.** Sign in to the operator account to get an access token, then call `POST /api/v1/sites` with the site name, a unique account-level `code`, the displayed `ssidName`, and `omadaSiteId` set to the Omada site ID from step 2. Copy the returned `data._id`; this is the MongoDB site ID used by the customer portal URL. Create each location once; then select it from the bundle manager at `/admin` to add its customer bundles.
+
+5. **Create a bundle.** In `/admin`, select the location and submit a bundle name, whole-number KES price, and duration in minutes. The dashboard creates it through `POST /api/v1/sites/{MONGO_SITE_ID}/plans`. You can also call that endpoint directly with the operator's bearer token and this JSON body:
+
+   ```json
+   {
+     "name": "1 hour",
+     "price": 50,
+     "currency": "KES",
+     "durationMinutes": 60,
+     "isActive": true
+   }
+   ```
+
+   M-Pesa checkout currently requires a positive whole-number price in KES. `downloadMbps` and `uploadMbps` are accepted as optional plan fields, but this integration does not currently apply those speed limits to Omada; the purchased duration is enforced.
+
+6. **Configure operator M-Pesa credentials.** Use authenticated `PUT /api/v1/auth/me/mpesa-config` to save the operator's Daraja environment, consumer key and secret, shortcode, passkey, and callback base URL. Use sandbox credentials while testing. The callback base URL must be the public HTTPS origin of this API.
+
+7. **Set the external portal URL in Omada.** Configure the guest WLAN's portal/authentication method to use an external portal server and set its redirect URL to:
+
+   ```text
+   https://<your-public-api-host>/portal?siteId=<MONGO_SITE_ID>&clientMac=<OMADA_CLIENT_MAC_VALUE>&clientIp=<OMADA_CLIENT_IP_VALUE>&ssidName=<OMADA_SSID_VALUE>
+   ```
+
+   Replace the three `OMADA_*_VALUE` placeholders with the controller's supported dynamic URL substitutions for the joining client's MAC address, IP address, and SSID. Keep the query parameter names shown here; the portal also accepts `client_mac`/`mac`, `client_ip`/`ip`, and `ssid` aliases. `siteId` is a fixed MongoDB site ID for this premises. Ensure unauthenticated guest clients are allowed to reach your public API host so the portal and checkout requests can load.
+
+8. **Test before selling access.** Join the guest SSID with a phone, verify it redirects to `/portal` with the correct site and client MAC, choose the bundle, and complete a sandbox STK Push. Confirm the payment and authorization in `/admin`. When testing is successful, configure live Daraja credentials and callbacks before accepting real payments.
+
 ### Operator Management Dashboard
 
-Open `/admin` on the deployed API and sign in with the operator account created through `/api/v1/auth/register`. The dashboard shows confirmed gross Wi-Fi sales by period and site, recent purchases, paid sessions awaiting Omada authorization, and unexpired Wi-Fi authorizations. Management API requests use the logged-in operator's JWT and are scoped to sites owned by that account.
+Open `/admin` on the deployed API and sign in with the operator account created through `/api/v1/auth/register`. The dashboard shows confirmed gross Wi-Fi sales by period and site, recent purchases, paid sessions awaiting Omada authorization, and unexpired Wi-Fi authorizations. Its **Bundles by location** section creates active bundles for a selected site and lists that site's existing bundles. Management API requests use the logged-in operator's JWT and are scoped to sites owned by that account.
+
+#### First Administrator Login
+
+To create a bootstrap administrator, set `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` in the host's environment settings. Use a new email address and a unique temporary password of at least 16 characters; do not put the password in Git or share it in chat. The server creates the administrator only if that email does not already exist, and never resets the account on restart. On first login at `/admin`, the administrator must set a different password before using protected APIs. After successful setup, remove `BOOTSTRAP_ADMIN_PASSWORD` (and optionally the other bootstrap variables) from the host settings. If the email already belongs to an account, bootstrap does not change that account's role or password.
 
 The device list compares active paid sessions with Omada's authorized-client records. It indicates whether Omada lists the authorization; this is not a live traffic monitor. Use **Disconnect** to disconnect the Omada authorization and unauthorize the client. The session is marked `DISCONNECTED`, while its completed payment remains included in earnings. Omada credentials and a site `omadaSiteId` are required for controller status and disconnect actions.
 
@@ -323,7 +365,7 @@ Checkout request body:
 
 Set `DEFAULT_CALLBACK_URL` to the public HTTPS base URL of this server and set `MPESA_SANDBOX_URL` / `MPESA_PROD_URL` to the Safaricom API environments. Operators configure their merchant settings using authenticated `PUT /api/v1/auth/me/mpesa-config` with `environment`, `consumerKey`, `consumerSecret`, `shortCode`, `passKey`, and optionally `callbackBaseUrl`. Secret fields are not returned by the endpoint. M-Pesa checkout currently supports whole-number KES prices only.
 
-Configure the Omada Software Controller Open API credentials in `.env`: `OMADA_BASE_URL`, `OMADA_CLIENT_ID`, `OMADA_CLIENT_SECRET`, and `OMADA_CONTROLLER_ID`. Map each billing site to its Omada site ID with `omadaSiteId` when creating the site. After a successful M-Pesa callback, the service authorizes the client MAC and sets the authorization period from the purchased plan using the Omada Software Controller 6.3 API. If authorization or duration setup fails, the session remains `PAID_PENDING_AUTHORIZATION`; failed duration setup also triggers a controller disconnect/unauthorize rollback.
+Configure `OMADA_BASE_URL`, `OMADA_CLIENT_ID`, `OMADA_CLIENT_SECRET`, and `OMADA_CONTROLLER_ID` in the API host's environment settings (or `.env` for local development). The integration uses the Omada Software Controller 6.3 Open API. After a successful M-Pesa callback, the service authorizes the client MAC and applies the purchased duration. If authorization or duration setup fails, the session remains `PAID_PENDING_AUTHORIZATION`; failed duration setup also triggers a controller disconnect/unauthorize rollback. See **Set Up an Omada AP and Customer Bundles** above for AP adoption, portal, and site-ID setup.
 
 Each premises needs the Omada EAP adopted by a compatible controller and an upstream gateway/router with internet access. Configure the controller's external portal to `https://billing.example.com/portal` with the query parameters shown above. The customer-facing page is served by this API; Tenda-specific integration is not yet implemented and depends on the exact router model/API or its RADIUS support.
 

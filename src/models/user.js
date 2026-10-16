@@ -36,6 +36,10 @@ const userSchema = new mongoose.Schema({
         enum: ['user', 'admin'],
         default: 'user'
     },
+    mustChangePassword: {
+        type: Boolean,
+        default: false
+    },
     isActive: {
         type: Boolean,
         default: true

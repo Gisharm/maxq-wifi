@@ -16,6 +16,12 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      - key: BOOTSTRAP_ADMIN_NAME
+        value: Wi-Fi Administrator
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: DEFAULT_CALLBACK_URL

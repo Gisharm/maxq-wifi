@@ -10,7 +10,7 @@ const { logger } = require('../../../core/utils/logger');
 
 const generateTokens = (user) => {
     const accessToken = jwt.sign(
-        { id: user._id, email: user.email, role: user.role },
+        { id: user._id, email: user.email, role: user.role, mustChangePassword: Boolean(user.mustChangePassword) },
         process.env.JWT_SECRET,
         { expiresIn: '1h' }
     );
@@ -22,6 +22,37 @@ const generateTokens = (user) => {
     );
     
     return { accessToken, refreshToken };
+};
+
+exports.ensureBootstrapAdmin = async () => {
+    const email = (process.env.BOOTSTRAP_ADMIN_EMAIL || '').trim().toLowerCase();
+    const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+
+    if (!email && !password) return;
+    if (!email || !password) {
+        throw new Error('BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD must both be configured');
+    }
+    if (password.length < 16) {
+        throw new Error('BOOTSTRAP_ADMIN_PASSWORD must be at least 16 characters long');
+    }
+
+    if (await User.findOne({ email })) return;
+
+    const user = new User({
+        name: (process.env.BOOTSTRAP_ADMIN_NAME || 'Wi-Fi Administrator').trim(),
+        email,
+        password: await bcrypt.hash(password, 10),
+        role: 'admin',
+        mustChangePassword: true
+    });
+
+    try {
+        await user.save();
+        logger.info('Bootstrap administrator created; password change required at first login', { email });
+    } catch (error) {
+        if (error.code === 11000) return;
+        throw error;
+    }
 };
 
 exports.register = async (request, h) => {
@@ -101,7 +132,8 @@ exports.login = async (request, h) => {
                 id: user._id,
                 name: user.name,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                mustChangePassword: Boolean(user.mustChangePassword)
             },
             tokens
         });
@@ -223,6 +255,7 @@ exports.getProfile = async (request, h) => {
                 name: user.name,
                 email: user.email,
                 role: user.role,
+                mustChangePassword: Boolean(user.mustChangePassword),
                 mpesaConfig: {
                     environment: user.mpesaConfig?.environment,
                     shortCode: user.mpesaConfig?.shortCode,
@@ -298,6 +331,10 @@ exports.updateProfile = async (request, h) => {
         
         // Update password if provided
         if (newPassword) {
+            if (user.mustChangePassword && await bcrypt.compare(newPassword, user.password)) {
+                return Boom.badRequest('Choose a new password different from the temporary password');
+            }
+
             // Verify current password
             const isMatch = await bcrypt.compare(currentPassword, user.password);
             if (!isMatch) {
@@ -307,11 +344,12 @@ exports.updateProfile = async (request, h) => {
             // Hash new password
             const salt = await bcrypt.genSalt(10);
             user.password = await bcrypt.hash(newPassword, salt);
+            user.mustChangePassword = false;
         }
         
         await user.save();
         
-        return h.response({
+        const response = {
             success: true,
             message: 'Profile updated successfully',
             user: {
@@ -319,7 +357,10 @@ exports.updateProfile = async (request, h) => {
                 name: user.name,
                 email: user.email
             }
-        });
+        };
+        if (newPassword) response.tokens = generateTokens(user);
+
+        return h.response(response);
     } catch (error) {
         logger.error('Error in updateProfile handler', { error: error.message });
         return Boom.badImplementation('Error updating profile');

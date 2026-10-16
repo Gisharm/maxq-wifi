@@ -130,7 +130,10 @@ const routes = [
                         then: Joi.required()
                     }),
                     newPassword: Joi.string().min(8),
-                    confirmPassword: Joi.string().valid(Joi.ref('newPassword'))
+                    confirmPassword: Joi.string().valid(Joi.ref('newPassword')).when('newPassword', {
+                        is: Joi.exist(),
+                        then: Joi.required()
+                    })
                 })
             },
             description: 'Update user profile',

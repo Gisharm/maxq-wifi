@@ -8,6 +8,7 @@ const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 const Path = require('path');
 const { logger } = require('../src/core/utils/logger');
+const { ensureBootstrapAdmin } = require('./api/v1/auth/handlers');
 
 // Load environment variables
 dotenv.config();
@@ -30,6 +31,7 @@ const init = async () => {
 
     const config = require('../config');
     await mongoose.connect(config.database.uri);
+    await ensureBootstrapAdmin();
 
     // Register plugins
     await registerPlugins(server);
@@ -54,12 +56,34 @@ const init = async () => {
             }
             return {
                 isValid: true,
-                credentials: { id: payload.id, userId: payload.id, role: payload.role },
+                credentials: {
+                    id: payload.id,
+                    userId: payload.id,
+                    role: payload.role,
+                    mustChangePassword: payload.mustChangePassword === true
+                },
             };
         },
     });
 
     server.auth.default('jwt');
+
+    server.ext('onPreHandler', (request, h) => {
+        const credentials = request.auth.credentials;
+        const readingOwnProfile = request.method === 'get' && request.route.path === '/api/v1/auth/me';
+        const changingPassword = request.method === 'put' &&
+            request.route.path === '/api/v1/auth/me' &&
+            request.payload && request.payload.newPassword;
+
+        if (request.auth.isAuthenticated && credentials.mustChangePassword && !readingOwnProfile && !changingPassword) {
+            return h.response({
+                success: false,
+                message: 'Change the temporary password before using the API.'
+            }).code(403);
+        }
+
+        return h.continue;
+    });
 
     // ✅ Now register routes after authentication is set up
     await registerRoutes(server);

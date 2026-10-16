@@ -143,6 +143,13 @@
         h2 { margin-bottom: 5px; font: 600 19px/1.2 Georgia, serif; }
         .section-subtitle { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
         .search-input { width: min(225px, 48vw); min-height: 36px; font-size: 12px; }
+        .bundle-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px; align-items: start; }
+        .bundle-fields { display: grid; grid-template-columns: minmax(170px, 1.4fr) repeat(2, minmax(110px, 1fr)); gap: 12px; align-items: end; }
+        .bundle-field { display: grid; gap: 7px; min-width: 0; margin-bottom: 14px; }
+        .bundle-field label { font-size: 12px; font-weight: 700; }
+        .bundle-field input { width: 100%; min-height: 42px; padding: 9px 11px; color: var(--ink); background: var(--white); border: 1px solid #cbd6ce; border-radius: 3px; }
+        .bundle-form-actions { display: flex; align-items: center; gap: 12px; }
+        .bundle-form-actions .button { flex: 0 0 auto; }
 
         .table-wrap { overflow-x: auto; border: 1px solid var(--line); background: var(--white); }
         table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
@@ -171,6 +178,7 @@
         @media (max-width: 900px) {
             .content-grid { grid-template-columns: 1fr; gap: 32px; }
             .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .bundle-layout { grid-template-columns: 1fr; gap: 22px; }
         }
         @media (max-width: 600px) {
             .topbar { padding: 0 16px; }
@@ -185,6 +193,7 @@
             .metric-value { font-size: 24px; }
             .section-heading { flex-direction: column; }
             .search-input { width: 100%; }
+            .bundle-fields { grid-template-columns: 1fr; gap: 0; }
         }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -213,6 +222,19 @@
             </form>
         </section>
 
+        <section class="login-wrap" id="password-change-view" hidden>
+            <p class="eyebrow">First sign-in</p>
+            <h1>Choose a new password.</h1>
+            <p class="login-copy">Your temporary administrator password must be replaced before you can use the dashboard.</p>
+            <form class="login-panel" id="password-change-form">
+                <div class="field"><label for="current-password">Temporary password</label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required></div>
+                <div class="field"><label for="new-password">New password</label><input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+                <div class="field"><label for="confirm-password">Confirm new password</label><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+                <button class="button" id="password-change-button" type="submit">Change password</button>
+                <div class="notice" id="password-change-notice" role="status" aria-live="polite" hidden></div>
+            </form>
+        </section>
+
         <section class="dashboard" id="dashboard-view" hidden>
             <div class="page-heading">
                 <div><p class="eyebrow">Control room</p><h1>Operations overview</h1></div>
@@ -235,6 +257,31 @@
                 <div class="metric"><span class="metric-label">Paid purchases</span><strong class="metric-value" id="sales-value">-</strong><span class="metric-note">For the selected period</span></div>
                 <div class="metric"><span class="metric-label">Active authorizations</span><strong class="metric-value" id="active-value">-</strong><span class="metric-note">Paid access not yet expired</span></div>
                 <div class="metric"><span class="metric-label">Needs authorization</span><strong class="metric-value" id="pending-value">-</strong><span class="metric-note">Paid sessions awaiting Omada</span></div>
+            </section>
+
+            <section class="section" aria-labelledby="bundles-title">
+                <div class="section-heading">
+                    <div><h2 id="bundles-title">Bundles by location</h2><p class="section-subtitle">Create bundles for one location. Active bundles appear on that location's customer portal.</p></div>
+                </div>
+                <div class="bundle-layout">
+                    <form id="bundle-form" class="bundle-form">
+                        <div class="bundle-fields">
+                            <div class="bundle-field"><label for="bundle-site">Location</label><select class="select-control" id="bundle-site" name="siteId" required><option value="">Loading locations...</option></select></div>
+                            <div class="bundle-field"><label for="bundle-name">Bundle name</label><input id="bundle-name" name="name" type="text" maxlength="100" placeholder="1 hour" required></div>
+                            <div class="bundle-field"><label for="bundle-price">Price (KES)</label><input id="bundle-price" name="price" type="number" min="1" step="1" required></div>
+                            <div class="bundle-field"><label for="bundle-duration">Duration (minutes)</label><input id="bundle-duration" name="durationMinutes" type="number" min="1" step="1" required></div>
+                        </div>
+                        <div class="bundle-form-actions">
+                            <button class="button" id="bundle-submit" type="submit" disabled>Create bundle</button>
+                        </div>
+                        <div class="notice" id="bundle-notice" role="status" aria-live="polite" hidden></div>
+                    </form>
+                    <div>
+                        <h2>Current bundles</h2>
+                        <p class="section-subtitle">Only active bundles are offered to customers.</p>
+                        <div class="site-list" id="bundle-list"><p class="loading">Choose a location to load its bundles.</p></div>
+                    </div>
+                </div>
             </section>
 
             <div class="content-grid">
@@ -273,9 +320,16 @@
             let accessToken = sessionStorage.getItem(tokenKey) || '';
             let devices = [];
             const loginView = document.getElementById('login-view');
+            const passwordChangeView = document.getElementById('password-change-view');
             const dashboardView = document.getElementById('dashboard-view');
             const loginNotice = document.getElementById('login-notice');
+            const passwordChangeNotice = document.getElementById('password-change-notice');
             const pageNotice = document.getElementById('page-notice');
+            const bundleForm = document.getElementById('bundle-form');
+            const bundleSiteSelect = document.getElementById('bundle-site');
+            const bundleList = document.getElementById('bundle-list');
+            const bundleNotice = document.getElementById('bundle-notice');
+            const bundleSubmit = document.getElementById('bundle-submit');
 
             function showNotice(element, message, kind) {
                 element.textContent = message;
@@ -296,15 +350,24 @@
                 const body = await response.json().catch(() => ({}));
                 if (response.status === 401 && accessToken) signOut();
                 if (!response.ok) throw new Error(body.message || `Request failed (${response.status})`);
-                return body.data;
+                return body.data ?? body;
             }
 
             function showDashboard(userName) {
                 loginView.hidden = true;
+                passwordChangeView.hidden = true;
                 dashboardView.hidden = false;
                 document.getElementById('logout-button').hidden = false;
                 document.getElementById('operator-label').textContent = userName || 'Signed in';
                 loadDashboard();
+            }
+
+            function showPasswordChange(userName) {
+                loginView.hidden = true;
+                passwordChangeView.hidden = false;
+                dashboardView.hidden = true;
+                document.getElementById('logout-button').hidden = false;
+                document.getElementById('operator-label').textContent = userName || 'Administrator';
             }
 
             function signOut() {
@@ -312,10 +375,14 @@
                 sessionStorage.removeItem(tokenKey);
                 devices = [];
                 dashboardView.hidden = true;
+                passwordChangeView.hidden = true;
                 loginView.hidden = false;
                 document.getElementById('logout-button').hidden = true;
                 document.getElementById('operator-label').textContent = '';
                 document.getElementById('password').value = '';
+                document.getElementById('current-password').value = '';
+                document.getElementById('new-password').value = '';
+                document.getElementById('confirm-password').value = '';
             }
 
             function formatMoney(amount, currency) {
@@ -380,6 +447,109 @@
                 empty.className = 'empty-state';
                 empty.textContent = message;
                 container.appendChild(empty);
+            }
+
+            function renderBundleSites(sites) {
+                const selectedSiteId = bundleSiteSelect.value;
+                bundleSiteSelect.replaceChildren();
+
+                if (!sites.length) {
+                    const option = document.createElement('option');
+                    option.value = '';
+                    option.textContent = 'No locations created';
+                    bundleSiteSelect.appendChild(option);
+                    bundleSubmit.disabled = true;
+                    bundleList.replaceChildren();
+                    addEmpty(bundleList, 'Create a location before adding bundles.');
+                    return;
+                }
+
+                sites.forEach(site => {
+                    const option = document.createElement('option');
+                    option.value = site._id;
+                    option.textContent = site.name;
+                    bundleSiteSelect.appendChild(option);
+                });
+
+                bundleSiteSelect.value = sites.some(site => String(site._id) === selectedSiteId)
+                    ? selectedSiteId
+                    : String(sites[0]._id);
+                bundleSubmit.disabled = false;
+            }
+
+            async function loadBundlePlans() {
+                const siteId = bundleSiteSelect.value;
+                bundleList.replaceChildren();
+                clearNotice(bundleNotice);
+
+                if (!siteId) {
+                    addEmpty(bundleList, 'Create a location before adding bundles.');
+                    return;
+                }
+
+                try {
+                    const plans = await request(`/api/v1/sites/${encodeURIComponent(siteId)}/plans`);
+                    if (!Array.isArray(plans) || plans.length === 0) {
+                        addEmpty(bundleList, 'No bundles for this location yet.');
+                        return;
+                    }
+
+                    plans.forEach(plan => {
+                        const row = document.createElement('div');
+                        row.className = 'site-row';
+                        const details = document.createElement('span');
+                        const name = document.createElement('span');
+                        name.className = 'primary-cell';
+                        name.textContent = plan.name;
+                        const status = document.createElement('span');
+                        status.className = 'secondary-cell';
+                        status.textContent = `${plan.durationMinutes} minutes · ${plan.isActive ? 'Active' : 'Hidden from customers'}`;
+                        details.append(name, status);
+                        const price = document.createElement('strong');
+                        price.className = 'site-amount';
+                        price.textContent = `${plan.currency} ${plan.price}`;
+                        row.append(details, price);
+                        bundleList.appendChild(row);
+                    });
+                } catch (error) {
+                    addEmpty(bundleList, 'Could not load bundles for this location.');
+                    showNotice(bundleNotice, error.message, 'error');
+                }
+            }
+
+            async function createBundle(event) {
+                event.preventDefault();
+                clearNotice(bundleNotice);
+
+                const siteId = bundleSiteSelect.value;
+                const formData = new FormData(bundleForm);
+                const name = String(formData.get('name') || '').trim();
+                const price = Number(formData.get('price'));
+                const durationMinutes = Number(formData.get('durationMinutes'));
+
+                if (!siteId || !name || !Number.isInteger(price) || price < 1 ||
+                    !Number.isInteger(durationMinutes) || durationMinutes < 1) {
+                    showNotice(bundleNotice, 'Enter a bundle name, a whole-number KES price, and a duration of at least one minute.', 'error');
+                    return;
+                }
+
+                bundleSubmit.disabled = true;
+                try {
+                    await request(`/api/v1/sites/${encodeURIComponent(siteId)}/plans`, {
+                        method: 'POST',
+                        body: JSON.stringify({ name, price, currency: 'KES', durationMinutes, isActive: true })
+                    });
+                    bundleForm.reset();
+                    bundleSiteSelect.value = siteId;
+                    await loadBundlePlans();
+                    if (bundleNotice.hidden) {
+                        showNotice(bundleNotice, 'Bundle created and available on this location\'s customer portal.', 'success');
+                    }
+                } catch (error) {
+                    showNotice(bundleNotice, error.message, 'error');
+                } finally {
+                    bundleSubmit.disabled = !bundleSiteSelect.value;
+                }
             }
 
             function renderDevices() {
@@ -460,7 +630,8 @@
                 const range = document.getElementById('range-select').value;
                 const results = await Promise.allSettled([
                     request(`/api/v1/management/dashboard?range=${encodeURIComponent(range)}`),
-                    request('/api/v1/management/devices')
+                    request('/api/v1/management/devices'),
+                    request('/api/v1/sites')
                 ]);
 
                 if (results[0].status === 'fulfilled') {
@@ -486,6 +657,14 @@
                     showNotice(pageNotice, results[1].reason.message || 'Could not load Omada authorizations.', 'error');
                     warningList.hidden = true;
                 }
+
+                if (results[2].status === 'fulfilled') {
+                    renderBundleSites(Array.isArray(results[2].value) ? results[2].value : []);
+                    await loadBundlePlans();
+                } else {
+                    renderBundleSites([]);
+                    showNotice(bundleNotice, results[2].reason.message || 'Could not load locations.', 'error');
+                }
             }
 
             document.getElementById('login-form').addEventListener('submit', async (event) => {
@@ -506,9 +685,44 @@
                     if (!response.ok) throw new Error(result.message || 'Sign-in failed. Check your email and password.');
                     accessToken = result.tokens.accessToken;
                     sessionStorage.setItem(tokenKey, accessToken);
-                    showDashboard(result.user && result.user.name);
+                    document.getElementById('password').value = '';
+                    if (result.user && result.user.mustChangePassword) {
+                        showPasswordChange(result.user.name);
+                    } else {
+                        showDashboard(result.user && result.user.name);
+                    }
                 } catch (error) {
                     showNotice(loginNotice, error.message, 'error');
+                } finally {
+                    button.disabled = false;
+                }
+            });
+
+            document.getElementById('password-change-form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                clearNotice(passwordChangeNotice);
+                const currentPassword = document.getElementById('current-password').value;
+                const newPassword = document.getElementById('new-password').value;
+                const confirmPassword = document.getElementById('confirm-password').value;
+                const button = document.getElementById('password-change-button');
+
+                if (newPassword !== confirmPassword) {
+                    showNotice(passwordChangeNotice, 'The new passwords do not match.', 'error');
+                    return;
+                }
+
+                button.disabled = true;
+                try {
+                    const result = await request('/api/v1/auth/me', {
+                        method: 'PUT',
+                        body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+                    });
+                    accessToken = result.tokens.accessToken;
+                    sessionStorage.setItem(tokenKey, accessToken);
+                    document.getElementById('password-change-form').reset();
+                    showDashboard(result.user && result.user.name);
+                } catch (error) {
+                    showNotice(passwordChangeNotice, error.message, 'error');
                 } finally {
                     button.disabled = false;
                 }
@@ -518,8 +732,18 @@
             document.getElementById('refresh-button').addEventListener('click', loadDashboard);
             document.getElementById('range-select').addEventListener('change', loadDashboard);
             document.getElementById('device-search').addEventListener('input', renderDevices);
+            bundleSiteSelect.addEventListener('change', loadBundlePlans);
+            bundleForm.addEventListener('submit', createBundle);
 
-            if (accessToken) showDashboard();
+            if (accessToken) {
+                request('/api/v1/auth/me').then(profile => {
+                    if (profile.user && profile.user.mustChangePassword) {
+                        showPasswordChange(profile.user.name);
+                    } else {
+                        showDashboard(profile.user && profile.user.name);
+                    }
+                }).catch(() => signOut());
+            }
         })();
     </script>
 </body>
