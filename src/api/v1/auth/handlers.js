@@ -241,6 +241,102 @@ exports.resetPassword = async (request, h) => {
     }
 };
 
+exports.listAdminUsers = async (request, h) => {
+    try {
+        if (request.auth.credentials.role !== 'admin') {
+            return Boom.forbidden('Admin access required');
+        }
+
+        const users = await User.find({}).sort({ createdAt: -1 });
+        return h.response({
+            success: true,
+            data: users.map(user => ({
+                _id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                isActive: Boolean(user.isActive),
+                createdAt: user.createdAt,
+                lastLogin: user.lastLogin
+            }))
+        });
+    } catch (error) {
+        logger.error('Error listing admin users', { error: error.message });
+        return Boom.badImplementation('Error listing users');
+    }
+};
+
+exports.createAdminUser = async (request, h) => {
+    try {
+        if (request.auth.credentials.role !== 'admin') {
+            return Boom.forbidden('Admin access required');
+        }
+
+        const { name, email, password, role } = request.payload;
+        const normalizedRole = ['user', 'admin'].includes(role) ? role : 'user';
+        const existingUser = await User.findOne({ email: email.toLowerCase() });
+        if (existingUser) {
+            return Boom.conflict('Email already in use');
+        }
+
+        const user = new User({
+            name,
+            email: email.toLowerCase(),
+            password: await bcrypt.hash(password, 10),
+            role: normalizedRole,
+            mustChangePassword: true,
+            isActive: true
+        });
+
+        await user.save();
+
+        return h.response({
+            success: true,
+            message: 'User account created',
+            data: {
+                _id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                isActive: user.isActive
+            }
+        }).code(201);
+    } catch (error) {
+        logger.error('Error creating admin user', { error: error.message });
+        return Boom.badImplementation('Error creating user');
+    }
+};
+
+exports.toggleAdminUserStatus = async (request, h) => {
+    try {
+        if (request.auth.credentials.role !== 'admin') {
+            return Boom.forbidden('Admin access required');
+        }
+
+        const user = await User.findById(request.params.userId);
+        if (!user) {
+            return Boom.notFound('User not found');
+        }
+
+        user.isActive = Boolean(request.payload.isActive);
+        await user.save();
+
+        return h.response({
+            success: true,
+            message: `User ${user.isActive ? 'enabled' : 'disabled'}`,
+            data: {
+                _id: user._id,
+                name: user.name,
+                email: user.email,
+                isActive: user.isActive
+            }
+        });
+    } catch (error) {
+        logger.error('Error toggling user status', { error: error.message });
+        return Boom.badImplementation('Error updating user status');
+    }
+};
+
 exports.getProfile = async (request, h) => {
     try {
         const user = await User.findById(request.auth.credentials.id);

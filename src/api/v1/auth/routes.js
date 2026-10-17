@@ -88,6 +88,48 @@ const routes = [
     },
     {
         method: 'GET',
+        path: '/api/v1/admin/users',
+        handler: handlers.listAdminUsers,
+        options: {
+            auth: 'jwt',
+            description: 'List all users for admins',
+            tags: ['api', 'admin']
+        }
+    },
+    {
+        method: 'POST',
+        path: '/api/v1/admin/users',
+        handler: handlers.createAdminUser,
+        options: {
+            auth: 'jwt',
+            validate: {
+                payload: Joi.object({
+                    name: Joi.string().trim().min(1).max(100).required(),
+                    email: Joi.string().email().required(),
+                    password: Joi.string().min(8).required(),
+                    role: Joi.string().valid('user', 'admin').default('user')
+                })
+            },
+            description: 'Create a new user account',
+            tags: ['api', 'admin']
+        }
+    },
+    {
+        method: 'PATCH',
+        path: '/api/v1/admin/users/{userId}/status',
+        handler: handlers.toggleAdminUserStatus,
+        options: {
+            auth: 'jwt',
+            validate: {
+                params: Joi.object({ userId: Joi.string().hex().length(24).required() }),
+                payload: Joi.object({ isActive: Joi.boolean().required() })
+            },
+            description: 'Enable or disable a user account',
+            tags: ['api', 'admin']
+        }
+    },
+    {
+        method: 'GET',
         path: '/api/v1/auth/me',
         handler: handlers.getProfile,
         options: {

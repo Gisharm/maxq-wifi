@@ -143,6 +143,11 @@
         h2 { margin-bottom: 5px; font: 600 19px/1.2 Georgia, serif; }
         .section-subtitle { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
         .search-input { width: min(225px, 48vw); min-height: 36px; font-size: 12px; }
+        .location-form { margin-bottom: 25px; }
+        .location-fields { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(120px, .8fr) minmax(160px, 1.2fr) minmax(180px, 1fr); gap: 12px; align-items: end; }
+        .location-field { display: grid; gap: 7px; min-width: 0; margin-bottom: 14px; }
+        .location-field label { font-size: 12px; font-weight: 700; }
+        .location-field input { width: 100%; min-height: 42px; padding: 9px 11px; color: var(--ink); background: var(--white); border: 1px solid #cbd6ce; border-radius: 3px; }
         .bundle-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px; align-items: start; }
         .bundle-fields { display: grid; grid-template-columns: minmax(170px, 1.4fr) repeat(2, minmax(110px, 1fr)); gap: 12px; align-items: end; }
         .bundle-field { display: grid; gap: 7px; min-width: 0; margin-bottom: 14px; }
@@ -178,6 +183,7 @@
         @media (max-width: 900px) {
             .content-grid { grid-template-columns: 1fr; gap: 32px; }
             .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .location-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .bundle-layout { grid-template-columns: 1fr; gap: 22px; }
         }
         @media (max-width: 600px) {
@@ -193,6 +199,7 @@
             .metric-value { font-size: 24px; }
             .section-heading { flex-direction: column; }
             .search-input { width: 100%; }
+            .location-fields { grid-template-columns: 1fr; gap: 0; }
             .bundle-fields { grid-template-columns: 1fr; gap: 0; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -263,6 +270,20 @@
                 <div class="section-heading">
                     <div><h2 id="bundles-title">Bundles by location</h2><p class="section-subtitle">Create bundles for one location. Active bundles appear on that location's customer portal.</p></div>
                 </div>
+                <form id="location-form" class="location-form">
+                    <h2>Add a location</h2>
+                    <p class="section-subtitle">Create a premises and connect it to its Omada site before adding bundles.</p>
+                    <div class="location-fields">
+                        <div class="location-field"><label for="location-name">Location name</label><input id="location-name" name="name" type="text" maxlength="100" autocomplete="organization" required></div>
+                        <div class="location-field"><label for="location-code">Unique location code</label><input id="location-code" name="code" type="text" minlength="2" maxlength="32" pattern="[A-Za-z0-9_-]{2,32}" autocomplete="off" required></div>
+                        <div class="location-field"><label for="location-ssid">Wi-Fi network name (SSID)</label><input id="location-ssid" name="ssidName" type="text" maxlength="64" required></div>
+                        <div class="location-field"><label for="location-address">Street address</label><input id="location-address" name="address" type="text" maxlength="300" placeholder="Optional"></div>
+                        <div class="location-field"><label for="location-timezone">Timezone</label><input id="location-timezone" name="timezone" type="text" maxlength="64" value="UTC" placeholder="UTC"></div>
+                        <div class="location-field"><label for="location-omada-id">Omada site ID</label><input id="location-omada-id" name="omadaSiteId" type="text" maxlength="128" autocomplete="off" placeholder="Optional"></div>
+                    </div>
+                    <div class="bundle-form-actions"><button class="button" id="location-submit" type="submit">Create location</button></div>
+                    <div class="notice" id="location-notice" role="status" aria-live="polite" hidden></div>
+                </form>
                 <div class="bundle-layout">
                     <form id="bundle-form" class="bundle-form">
                         <div class="bundle-fields">
@@ -270,6 +291,8 @@
                             <div class="bundle-field"><label for="bundle-name">Bundle name</label><input id="bundle-name" name="name" type="text" maxlength="100" placeholder="1 hour" required></div>
                             <div class="bundle-field"><label for="bundle-price">Price (KES)</label><input id="bundle-price" name="price" type="number" min="1" step="1" required></div>
                             <div class="bundle-field"><label for="bundle-duration">Duration (minutes)</label><input id="bundle-duration" name="durationMinutes" type="number" min="1" step="1" required></div>
+                            <div class="bundle-field"><label for="bundle-download">Download limit (Mbps)</label><input id="bundle-download" name="downloadMbps" type="number" min="0" step="1" value="0" placeholder="0 = unlimited"></div>
+                            <div class="bundle-field"><label for="bundle-upload">Upload limit (Mbps)</label><input id="bundle-upload" name="uploadMbps" type="number" min="0" step="1" value="0" placeholder="0 = unlimited"></div>
                         </div>
                         <div class="bundle-form-actions">
                             <button class="button" id="bundle-submit" type="submit" disabled>Create bundle</button>
@@ -281,6 +304,32 @@
                         <p class="section-subtitle">Only active bundles are offered to customers.</p>
                         <div class="site-list" id="bundle-list"><p class="loading">Choose a location to load its bundles.</p></div>
                     </div>
+                </div>
+            </section>
+
+            <section class="section" aria-labelledby="users-title">
+                <div class="section-heading">
+                    <div><h2 id="users-title">User management</h2><p class="section-subtitle">Create operator accounts, assign roles, and enable or disable access.</p></div>
+                </div>
+                <form id="user-form" class="location-form">
+                    <h2>Add a user</h2>
+                    <div class="location-fields">
+                        <div class="location-field"><label for="user-name">Full name</label><input id="user-name" name="name" type="text" maxlength="100" required></div>
+                        <div class="location-field"><label for="user-email">Email</label><input id="user-email" name="email" type="email" maxlength="120" required></div>
+                        <div class="location-field"><label for="user-password">Password</label><input id="user-password" name="password" type="password" minlength="8" required></div>
+                        <div class="location-field"><label for="user-role">Role</label>
+                            <select class="select-control" id="user-role" name="role">
+                                <option value="user">Operator</option>
+                                <option value="admin">Administrator</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="bundle-form-actions"><button class="button" id="user-submit" type="submit">Create user</button></div>
+                    <div class="notice" id="user-notice" role="status" aria-live="polite" hidden></div>
+                </form>
+                <div>
+                    <h2>Accounts</h2>
+                    <div class="site-list" id="user-list"><p class="loading">Loading users...</p></div>
                 </div>
             </section>
 
@@ -330,6 +379,13 @@
             const bundleList = document.getElementById('bundle-list');
             const bundleNotice = document.getElementById('bundle-notice');
             const bundleSubmit = document.getElementById('bundle-submit');
+            const locationForm = document.getElementById('location-form');
+            const locationNotice = document.getElementById('location-notice');
+            const locationSubmit = document.getElementById('location-submit');
+            const userForm = document.getElementById('user-form');
+            const userNotice = document.getElementById('user-notice');
+            const userList = document.getElementById('user-list');
+            let currentUserId = '';
 
             function showNotice(element, message, kind) {
                 element.textContent = message;
@@ -372,6 +428,7 @@
 
             function signOut() {
                 accessToken = '';
+                currentUserId = '';
                 sessionStorage.removeItem(tokenKey);
                 devices = [];
                 dashboardView.hidden = true;
@@ -449,8 +506,8 @@
                 container.appendChild(empty);
             }
 
-            function renderBundleSites(sites) {
-                const selectedSiteId = bundleSiteSelect.value;
+            function renderBundleSites(sites, preferredSiteId = '') {
+                const selectedSiteId = preferredSiteId || bundleSiteSelect.value;
                 bundleSiteSelect.replaceChildren();
 
                 if (!sites.length) {
@@ -475,6 +532,12 @@
                     ? selectedSiteId
                     : String(sites[0]._id);
                 bundleSubmit.disabled = false;
+            }
+
+            async function refreshBundleSites(preferredSiteId = '') {
+                const sites = await request('/api/v1/sites');
+                renderBundleSites(Array.isArray(sites) ? sites : [], preferredSiteId);
+                await loadBundlePlans();
             }
 
             async function loadBundlePlans() {
@@ -526,10 +589,14 @@
                 const name = String(formData.get('name') || '').trim();
                 const price = Number(formData.get('price'));
                 const durationMinutes = Number(formData.get('durationMinutes'));
+                const downloadMbps = Number(formData.get('downloadMbps')) || 0;
+                const uploadMbps = Number(formData.get('uploadMbps')) || 0;
 
                 if (!siteId || !name || !Number.isInteger(price) || price < 1 ||
-                    !Number.isInteger(durationMinutes) || durationMinutes < 1) {
-                    showNotice(bundleNotice, 'Enter a bundle name, a whole-number KES price, and a duration of at least one minute.', 'error');
+                    !Number.isInteger(durationMinutes) || durationMinutes < 1 ||
+                    !Number.isInteger(downloadMbps) || downloadMbps < 0 ||
+                    !Number.isInteger(uploadMbps) || uploadMbps < 0) {
+                    showNotice(bundleNotice, 'Enter a bundle name, a KES price, a duration of at least one minute, and non-negative bandwidth limits.', 'error');
                     return;
                 }
 
@@ -537,7 +604,15 @@
                 try {
                     await request(`/api/v1/sites/${encodeURIComponent(siteId)}/plans`, {
                         method: 'POST',
-                        body: JSON.stringify({ name, price, currency: 'KES', durationMinutes, isActive: true })
+                        body: JSON.stringify({
+                            name,
+                            price,
+                            currency: 'KES',
+                            durationMinutes,
+                            downloadMbps,
+                            uploadMbps,
+                            isActive: true
+                        })
                     });
                     bundleForm.reset();
                     bundleSiteSelect.value = siteId;
@@ -549,6 +624,128 @@
                     showNotice(bundleNotice, error.message, 'error');
                 } finally {
                     bundleSubmit.disabled = !bundleSiteSelect.value;
+                }
+            }
+
+            async function createLocation(event) {
+                event.preventDefault();
+                clearNotice(locationNotice);
+
+                const formData = new FormData(locationForm);
+                const name = String(formData.get('name') || '').trim();
+                const code = String(formData.get('code') || '').trim().toUpperCase();
+                const ssidName = String(formData.get('ssidName') || '').trim();
+                const address = String(formData.get('address') || '').trim();
+                const timezone = String(formData.get('timezone') || '').trim() || 'UTC';
+                const omadaSiteId = String(formData.get('omadaSiteId') || '').trim();
+
+                if (!name || !/^[A-Z0-9_-]{2,32}$/.test(code) || !ssidName) {
+                    showNotice(locationNotice, 'Enter a location name, SSID, and a unique 2-32 character code using letters, numbers, hyphens, or underscores.', 'error');
+                    return;
+                }
+
+                locationSubmit.disabled = true;
+                try {
+                    const site = await request('/api/v1/sites', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            name,
+                            code,
+                            ssidName,
+                            ...(address ? { address } : {}),
+                            ...(timezone ? { timezone } : {}),
+                            ...(omadaSiteId ? { omadaSiteId } : {})
+                        })
+                    });
+                    locationForm.reset();
+                    await refreshBundleSites(String(site._id));
+                    showNotice(locationNotice, 'Location created. It is selected for bundle setup.', 'success');
+                } catch (error) {
+                    showNotice(locationNotice, error.message, 'error');
+                } finally {
+                    locationSubmit.disabled = false;
+                }
+            }
+
+            function renderUsers(users) {
+                userList.replaceChildren();
+                if (!Array.isArray(users) || users.length === 0) {
+                    addEmpty(userList, 'No user accounts found.');
+                    return;
+                }
+
+                users.forEach(user => {
+                    const row = document.createElement('div');
+                    row.className = 'site-row';
+                    const identity = document.createElement('span');
+                    identity.className = 'primary-cell';
+                    identity.textContent = `${user.name} · ${user.email}`;
+                    const meta = document.createElement('span');
+                    meta.className = 'secondary-cell';
+                    meta.textContent = `${user.role === 'admin' ? 'Administrator' : 'Operator'} · ${user.isActive ? 'Active' : 'Disabled'}`;
+                    const actions = document.createElement('div');
+                    actions.className = 'bundle-form-actions';
+                    const button = document.createElement('button');
+                    button.className = 'button button-quiet';
+                    button.type = 'button';
+                    button.textContent = user.isActive ? 'Disable' : 'Enable';
+                    button.disabled = String(user._id) === String(currentUserId);
+                    button.addEventListener('click', async () => {
+                        try {
+                            await request(`/api/v1/admin/users/${encodeURIComponent(user._id)}/status`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ isActive: !user.isActive })
+                            });
+                            await loadUsers();
+                        } catch (error) {
+                            showNotice(userNotice, error.message, 'error');
+                        }
+                    });
+                    const roleTag = document.createElement('strong');
+                    roleTag.className = 'site-amount';
+                    roleTag.textContent = user.role === 'admin' ? 'Admin' : 'User';
+                    actions.appendChild(button);
+                    row.append(identity, meta, roleTag, actions);
+                    userList.appendChild(row);
+                });
+            }
+
+            async function loadUsers() {
+                try {
+                    const users = await request('/api/v1/admin/users');
+                    renderUsers(Array.isArray(users) ? users : []);
+                } catch (error) {
+                    userList.replaceChildren();
+                    addEmpty(userList, 'Could not load user accounts.');
+                    showNotice(userNotice, error.message, 'error');
+                }
+            }
+
+            async function createUser(event) {
+                event.preventDefault();
+                clearNotice(userNotice);
+
+                const formData = new FormData(userForm);
+                const name = String(formData.get('name') || '').trim();
+                const email = String(formData.get('email') || '').trim();
+                const password = String(formData.get('password') || '');
+                const role = String(formData.get('role') || 'user');
+
+                if (!name || !email || !password || password.length < 8 || !['user', 'admin'].includes(role)) {
+                    showNotice(userNotice, 'Enter a full name, valid email, and an 8+ character password.', 'error');
+                    return;
+                }
+
+                try {
+                    await request('/api/v1/admin/users', {
+                        method: 'POST',
+                        body: JSON.stringify({ name, email, password, role })
+                    });
+                    userForm.reset();
+                    await loadUsers();
+                    showNotice(userNotice, 'User account created successfully.', 'success');
+                } catch (error) {
+                    showNotice(userNotice, error.message, 'error');
                 }
             }
 
@@ -665,6 +862,8 @@
                     renderBundleSites([]);
                     showNotice(bundleNotice, results[2].reason.message || 'Could not load locations.', 'error');
                 }
+
+                await loadUsers();
             }
 
             document.getElementById('login-form').addEventListener('submit', async (event) => {
@@ -685,6 +884,7 @@
                     if (!response.ok) throw new Error(result.message || 'Sign-in failed. Check your email and password.');
                     accessToken = result.tokens.accessToken;
                     sessionStorage.setItem(tokenKey, accessToken);
+                    currentUserId = result.user && result.user.id ? String(result.user.id) : '';
                     document.getElementById('password').value = '';
                     if (result.user && result.user.mustChangePassword) {
                         showPasswordChange(result.user.name);
@@ -719,6 +919,7 @@
                     });
                     accessToken = result.tokens.accessToken;
                     sessionStorage.setItem(tokenKey, accessToken);
+                    currentUserId = result.user && result.user.id ? String(result.user.id) : '';
                     document.getElementById('password-change-form').reset();
                     showDashboard(result.user && result.user.name);
                 } catch (error) {
@@ -734,9 +935,12 @@
             document.getElementById('device-search').addEventListener('input', renderDevices);
             bundleSiteSelect.addEventListener('change', loadBundlePlans);
             bundleForm.addEventListener('submit', createBundle);
+            locationForm.addEventListener('submit', createLocation);
+            userForm.addEventListener('submit', createUser);
 
             if (accessToken) {
                 request('/api/v1/auth/me').then(profile => {
+                    currentUserId = profile.user && profile.user.id ? String(profile.user.id) : '';
                     if (profile.user && profile.user.mustChangePassword) {
                         showPasswordChange(profile.user.name);
                     } else {
